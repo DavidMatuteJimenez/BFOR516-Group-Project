@@ -1,5 +1,9 @@
 
 import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+from matplotlib.patches import Patch
+
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
@@ -84,14 +88,18 @@ def main():
     precision = precision_score(y_test, y_pred, zero_division=0)
     recall = recall_score(y_test, y_pred, zero_division=0)
     f1 = f1_score(y_test, y_pred, zero_division=0)
+    macro_f1 = f1_score(
+        y_test, y_pred, average="macro", zero_division=0
+    )
     roc_auc = roc_auc_score(y_test, y_prob)
 
     print("\nModel Evaluation")
-    print(f"Accuracy:  {accuracy:.4f}")
-    print(f"Precision: {precision:.4f}")
-    print(f"Recall:    {recall:.4f}")
-    print(f"F1-score:  {f1:.4f}")
-    print(f"ROC-AUC:   {roc_auc:.4f}")
+    print(f"Accuracy:       {accuracy:.4f}")
+    print(f"Precision:      {precision:.4f}")
+    print(f"Recall:         {recall:.4f}")
+    print(f"F1-score:       {f1:.4f}")
+    print(f"Macro F1-score: {macro_f1:.4f}")
+    print(f"ROC-AUC:        {roc_auc:.4f}")
 
     # Confusion matrix
     cm = confusion_matrix(y_test, y_pred, labels=[0, 1])
@@ -117,6 +125,113 @@ def main():
         .round(4)
         .to_string()
     )
+
+    # ----------------------------------------
+    # Visualization 1: Confusion Matrix
+    # ----------------------------------------
+
+    plt.figure(figsize=(7, 5))
+
+    sns.heatmap(
+        cm,
+        annot=True,
+        fmt="d",
+        cmap="Blues",
+        xticklabels=["Republican", "Democratic"],
+        yticklabels=["Republican", "Democratic"],
+        annot_kws={"size": 16},
+        linewidths=0.5,
+        linecolor="white"
+    )
+
+    plt.title(
+        "Logistic Regression Confusion Matrix",
+        fontsize=14,
+        fontweight="bold"
+    )
+
+    plt.xlabel("Predicted Label", fontsize=12)
+    plt.ylabel("True Label", fontsize=12)
+    plt.xticks(rotation=0)
+    plt.yticks(rotation=0)
+    plt.tight_layout()
+
+    # ----------------------------------------
+    # Visualization 2: Feature Coefficients
+    # ----------------------------------------
+
+    # Select the five most negative and
+    # five most positive coefficients
+    top_features = pd.concat([
+        coefficients.head(5),
+        coefficients.tail(5)
+    ]).sort_values()
+
+    # Red = Republican association
+    # Blue = Democratic association
+    colors = [
+        "#C44E52" if value < 0 else "#4C72B0"
+        for value in top_features
+    ]
+
+    fig, ax = plt.subplots(figsize=(12, 7))
+
+    bars = ax.barh(
+        top_features.index,
+        top_features.values,
+        color=colors
+    )
+
+    # Display coefficient values
+    for bar, value in zip(bars, top_features.values):
+        ax.text(
+            value + (0.04 if value >= 0 else -0.04),
+            bar.get_y() + bar.get_height() / 2,
+            f"{value:+.3f}",
+            va="center",
+            ha="left" if value >= 0 else "right",
+            fontsize=10
+        )
+
+    # Add reference line at zero
+    ax.axvline(0, color="black", linewidth=1)
+
+    # Set axis limits with room for coefficient labels
+    limit = max(abs(top_features)) + 0.35
+    ax.set_xlim(-limit, limit)
+
+    ax.set_title(
+        "Logistic Regression - Top Feature Coefficients",
+        fontsize=15,
+        fontweight="bold"
+    )
+
+    ax.set_xlabel("Standardized Coefficient", fontsize=12)
+
+    ax.grid(axis="x", linestyle="--", alpha=0.3)
+    ax.set_axisbelow(True)
+
+    # Add legend
+    ax.legend(
+        handles=[
+            Patch(
+                color="#C44E52",
+                label="Republican Association"
+            ),
+            Patch(
+                color="#4C72B0",
+                label="Democratic Association"
+            )
+        ],
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.12),
+        ncol=2
+    )
+
+    plt.tight_layout()
+
+    # Display both visualizations
+    plt.show()
 
 
 if __name__ == "__main__":
